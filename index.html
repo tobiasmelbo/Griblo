@@ -1,0 +1,70 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Griblo's Greed</title>
+    <link rel="stylesheet" href="/styles/main.css" />
+  </head>
+  <body data-theme="light">
+    <header class="window topbar">
+      <div class="titlebar">
+        <span>🪙 Griblo's Greed</span>
+        <span class="titlebar-buttons"><span>_</span><span>□</span><span>×</span></span>
+      </div>
+      <div class="menubar">
+        <label>Level <select id="level-select"></select></label>
+        <span class="spacer"></span>
+        <span id="py-status" class="led" data-state="loading">Python: waking up...</span>
+        <a class="btn" href="about.html" target="_blank" rel="noopener">About</a>
+        <button id="theme-toggle" class="btn" title="Dark / light mode">☾ Dark</button>
+      </div>
+    </header>
+
+    <main class="panes">
+      <section class="window code-window">
+        <div class="titlebar"><span id="code-title">Code</span></div>
+        <div id="tabs" class="tabs"></div>
+        <div id="lock-banner" class="lock-banner" hidden>🔒 Locked. You can read this file, but you can't change it.</div>
+        <div id="editor" class="editor"></div>
+        <div class="toolbar">
+          <button id="run" class="btn btn-big" disabled>▶ Run</button>
+          <button id="reset-code" class="btn" title="Put this tab back the way it was">↺ Reset tab</button>
+          <span class="spacer"></span>
+          <span class="kbd-hint">Ctrl+Enter runs</span>
+        </div>
+      </section>
+
+      <section class="window world-window">
+        <div class="titlebar"><span id="level-title">Level</span></div>
+        <div class="world-body">
+          <div class="hud">
+            <span>Mana <b id="hud-mana">0</b></span>
+            <span>Gold <b id="hud-gold">0</b>/<b id="hud-gold-total">0</b></span>
+            <span>Tick <b id="hud-tick">0</b></span>
+          </div>
+          <pre id="grid" class="grid" aria-label="Level map"></pre>
+          <div class="toolbar replay">
+            <button id="rp-start" class="btn" title="Back to start">⏮</button>
+            <button id="rp-back" class="btn" title="Step back">◀</button>
+            <button id="rp-play" class="btn" title="Play / pause">▶</button>
+            <button id="rp-fwd" class="btn" title="Step forward">▶|</button>
+            <button id="rp-end" class="btn" title="Skip to end">⏭</button>
+            <input id="rp-scrub" type="range" min="0" max="0" value="0" aria-label="Scrub" />
+            <label class="speed">Speed <input id="rp-speed" type="range" min="1" max="10" value="5" /></label>
+          </div>
+          <div id="legend" class="legend" title="The words in quotes are exactly what look() and what_is() return"></div>
+        </div>
+        <div class="titlebar sub"><span>Console</span></div>
+        <div id="console" class="console" aria-live="polite"></div>
+      </section>
+    </main>
+
+    <aside id="sticker" class="sticker">
+      <div class="sticker-bubble" hidden></div>
+      <button class="sticker-face" data-mood="normal" title="Click Griblo for a hint"></button>
+    </aside>
+
+    <script type="module" src="/src/main.ts"></script>
+  </body>
+</html>

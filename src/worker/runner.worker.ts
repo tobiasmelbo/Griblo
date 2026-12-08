@@ -6,7 +6,16 @@
  */
 import type { PyodideInterface } from 'pyodide';
 import type { LevelDef } from '../engine/types';
-import { complete, completionDoc, installCompletion, installPython, runLevel, type CompletionItem } from '../sim/python';
+import {
+  complete,
+  completionDoc,
+  installCompletion,
+  installPython,
+  runLevel,
+  signature,
+  type CompletionItem,
+  type SignatureInfo,
+} from '../sim/python';
 
 export const PYODIDE_VERSION = '0.27.7';
 const INDEX_URL = `https://cdn.jsdelivr.net/pyodide/v${PYODIDE_VERSION}/full/`;
@@ -15,14 +24,16 @@ export type ToWorker =
   | { type: 'run'; id: number; level: LevelDef; files: Record<string, string> }
   | { type: 'complete'; id: number; source: string; line: number; column: number; typed: string }
   /** Docstring of item `index` from completion request `completeId`. */
-  | { type: 'doc'; id: number; completeId: number; index: number };
+  | { type: 'doc'; id: number; completeId: number; index: number }
+  | { type: 'signature'; id: number; source: string; line: number; column: number };
 
 export type FromWorker =
   | { type: 'ready' }
   | { type: 'failed'; message: string }
   | { type: 'result'; id: number; result: ReturnType<typeof runLevel> }
   | { type: 'completions'; id: number; items: CompletionItem[] }
-  | { type: 'doc'; id: number; text: string };
+  | { type: 'doc'; id: number; text: string }
+  | { type: 'signature'; id: number; info: SignatureInfo | null };
 
 const post = (msg: FromWorker) => (self as unknown as DedicatedWorkerGlobalScope).postMessage(msg);
 
@@ -59,5 +70,8 @@ self.onmessage = async (ev: MessageEvent<ToWorker>) => {
   } else if (msg.type === 'doc') {
     const ok = await completionReady;
     post({ type: 'doc', id: msg.id, text: ok && msg.completeId === lastCompleteId ? completionDoc(await ready, msg.index) : '' });
+  } else if (msg.type === 'signature') {
+    const ok = await completionReady;
+    post({ type: 'signature', id: msg.id, info: ok ? signature(await ready, msg.source, msg.line, msg.column) : null });
   }
 };

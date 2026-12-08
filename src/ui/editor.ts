@@ -1,17 +1,41 @@
 /** The code window: CodeMirror 6 with one tab per level file. */
 import {
+  acceptCompletion,
   autocompletion,
   type Completion,
   type CompletionContext,
   type CompletionResult,
 } from '@codemirror/autocomplete';
+import { indentLess, indentMore } from '@codemirror/commands';
+import { indentUnit } from '@codemirror/language';
 import { python } from '@codemirror/lang-python';
-import { Compartment, EditorState, StateEffect, StateField, type Extension } from '@codemirror/state';
+import {
+  Compartment,
+  countColumn,
+  EditorSelection,
+  EditorState,
+  Prec,
+  StateEffect,
+  StateField,
+  type Extension,
+} from '@codemirror/state';
 import { oneDark } from '@codemirror/theme-one-dark';
-import { Decoration, EditorView, type DecorationSet } from '@codemirror/view';
+import {
+  Decoration,
+  EditorView,
+  keymap,
+  showTooltip,
+  ViewPlugin,
+  type Command,
+  type DecorationSet,
+  type Tooltip,
+  type ViewUpdate,
+} from '@codemirror/view';
 import { basicSetup } from 'codemirror';
 import type { LevelFile } from '../engine/types';
-import type { CompletionItem } from '../sim/python';
+import type { CompletionItem, SignatureInfo } from '../sim/python';
+
+const INDENT = 4;
 
 const setErrorLine = StateEffect.define<number | null>();
 
@@ -34,6 +58,143 @@ const errorLine = StateField.define<DecorationSet>({
 export interface Completer {
   complete(source: string, line: number, column: number, typed: string): Promise<{ id: number; items: CompletionItem[] }>;
   doc(completeId: number, index: number): Promise<string>;
+  /** The function call the cursor is inside, if any. */
+  signature(source: string, line: number, column: number): Promise<SignatureInfo | null>;
+}
+
+// ------------------------------------------------------------- indenting
+
+/**
+ * Tab like VSCode: accept a suggestion if the list is open, indent the lines
+ * if text is selected, otherwise insert spaces up to the next tab stop.
+ */
+const tabKey: Command = (view) => {
+  if (acceptCompletion(view)) return true;
+  const { state } = view;
+  if (state.readOnly) return false;
+  if (state.selection.ranges.some((r) => !r.empty)) return indentMore(view);
+  view.dispatch(
+    state.changeByRange((range) => {
+      const line = state.doc.lineAt(range.head);
+      const column = countColumn(line.text.slice(0, range.head - line.from), INDENT);
+      const spaces = ' '.repeat(INDENT - (column % INDENT));
+      return { changes: { from: range.head, insert: spaces }, range: EditorSelection.cursor(range.head + spaces.length) };
+    }),
+    { scrollIntoView: true, userEvent: 'input.indent' },
+  );
+  return true;
+};
+
+const indentKeys = Prec.high(keymap.of([{ key: 'Tab', run: tabKey, shift: (view) => indentLess(view) }]));
+
+// -------------------------------------------------------- signature help
+
+interface SignatureTip {
+  pos: number;
+  info: SignatureInfo;
+}
+
+const setSignature = StateEffect.define<SignatureTip | null>();
+
+const signatureField = StateField.define<SignatureTip | null>({
+  create: () => null,
+  update(tip, tr) {
+    for (const e of tr.effects) if (e.is(setSignature)) return e.value;
+    return tip && tr.docChanged ? { ...tip, pos: tr.changes.mapPos(tip.pos) } : tip;
+  },
+  provide: (f) => showTooltip.from(f, (tip): Tooltip | null => (tip ? { pos: tip.pos, above: true, create: () => ({ dom: signatureDom(tip.info) }) } : null)),
+});
+
+function signatureDom(info: SignatureInfo): HTMLElement {
+  const dom = document.createElement('div');
+  dom.className = 'cm-signature';
+  const head = document.createElement('div');
+  head.className = 'cm-signature-head';
+  head.append(`${info.name}(`);
+  info.params.forEach((p, i) => {
+    if (i) head.append(', ');
+    const span = document.createElement('span');
+    span.textContent = p;
+    if (i === info.index) span.className = 'cm-signature-active';
+    head.append(span);
+  });
+  head.append(`)${info.ret ? ` ${info.ret}` : ''}`);
+  dom.append(head);
+  if (info.doc) {
+    const doc = document.createElement('div');
+    doc.className = 'cm-doc';
+    doc.textContent = info.doc;
+    dom.append(doc);
+  }
+  return dom;
+}
+
+/** Is there an unclosed "(" before the cursor on this line? Saves asking Jedi most of the time. */
+function insideCall(state: EditorState, pos: number): boolean {
+  const line = state.doc.lineAt(pos);
+  let depth = 0;
+  for (let i = pos - line.from - 1; i >= 0; i--) {
+    const ch = line.text[i];
+    if (ch === ')') depth++;
+    else if (ch === '(' && depth-- === 0) return true;
+  }
+  return false;
+}
+
+/** While the cursor is inside a call's brackets, show what the function wants. */
+function signatureHelp(completer: () => Completer | null): Extension {
+  const plugin = ViewPlugin.fromClass(
+    class {
+      private timer = 0;
+      private asked = 0;
+
+      constructor(private view: EditorView) {}
+
+      update(u: ViewUpdate) {
+        if (!u.docChanged && !u.selectionSet && !u.focusChanged) return;
+        clearTimeout(this.timer);
+        const asked = ++this.asked;
+        const { state } = u;
+        const sel = state.selection.main;
+        if (!u.view.hasFocus || !sel.empty || !insideCall(state, sel.head)) {
+          if (state.field(signatureField)) this.timer = window.setTimeout(() => this.show(asked, null));
+          return;
+        }
+        this.timer = window.setTimeout(() => void this.ask(asked), 150);
+      }
+
+      private async ask(asked: number) {
+        const c = completer();
+        if (!c) return;
+        const { state } = this.view;
+        const pos = state.selection.main.head;
+        const line = state.doc.lineAt(pos);
+        const info = await c.signature(state.doc.toString(), line.number, pos - line.from);
+        this.show(asked, info ? { pos, info } : null);
+      }
+
+      private show(asked: number, tip: SignatureTip | null) {
+        if (asked !== this.asked) return; // the cursor has moved on since
+        if (!tip && !this.view.state.field(signatureField)) return;
+        this.view.dispatch({ effects: setSignature.of(tip) });
+      }
+
+      destroy() {
+        clearTimeout(this.timer);
+      }
+    },
+  );
+  const escape = keymap.of([
+    {
+      key: 'Escape',
+      run: (view) => {
+        if (!view.state.field(signatureField)) return false;
+        view.dispatch({ effects: setSignature.of(null) });
+        return true;
+      },
+    },
+  ]);
+  return [signatureField, plugin, escape];
 }
 
 const CM_TYPE: Record<string, string> = {
@@ -167,12 +328,14 @@ export class CodeWindow {
         python(),
         errorLine,
         this.theme.of(this.themeExt()),
-        EditorState.tabSize.of(4),
+        EditorState.tabSize.of(INDENT),
+        indentUnit.of(' '.repeat(INDENT)),
+        indentKeys,
         EditorState.readOnly.of(locked),
         EditorView.editable.of(!locked),
         locked
           ? EditorView.editorAttributes.of({ class: 'cm-locked' })
-          : autocompletion({ override: [jediSource(() => this.completer)], icons: true }),
+          : [autocompletion({ override: [jediSource(() => this.completer)], icons: true }), signatureHelp(() => this.completer)],
         EditorView.updateListener.of((u) => {
           if (u.docChanged && !locked) this.onChange(f.name, u.state.doc.toString());
         }),

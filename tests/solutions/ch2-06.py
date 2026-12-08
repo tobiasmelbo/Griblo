@@ -1,15 +1,31 @@
-from griblo import Griblo, level
+from griblo import Golem, Griblo, level
 
-CLOCKWISE: list[str] = ["up", "right", "down", "left"]
+
+class WalkingGolem(Golem):
+    def __init__(self, direction: str) -> None:
+        super().__init__(direction)
+
+    def walk(self, direction: str, steps: int) -> None:
+        for _ in range(steps):
+            self.move(direction)
+
 
 griblo = Griblo()
-facing = 1  # start facing right
+golem = WalkingGolem("down")
 
-while level.gold_left() > 0:
-    # Right hand on the wall: try right, straight on, left, and back.
-    for turn in [1, 0, 3, 2]:
-        direction = CLOCKWISE[(facing + turn) % 4]
-        if griblo.look(direction) != "wall":
-            griblo.move(direction)
-            facing = (facing + turn) % 4
-            break
+# First box: push it right until it is under the hole, then up twice.
+golem.walk("down", 1)
+golem.walk("right", 2)
+golem.walk("down", 1)
+golem.walk("right", 1)
+golem.walk("up", 2)
+
+# Second box: the same trick.
+golem.walk("down", 1)
+golem.walk("right", 2)
+golem.walk("down", 1)
+golem.walk("right", 1)
+golem.walk("up", 2)
+
+while griblo.look("right") != "wall":
+    griblo.move("right")

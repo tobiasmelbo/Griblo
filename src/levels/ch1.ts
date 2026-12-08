@@ -109,10 +109,10 @@ const fireInTheHole: LevelDef = {
   ],
   outro: ['Not even singed. Griblo blows on his fingers anyway, to look cool.'],
   hints: [
-    'level.will_burn(square) says if a fireball will be on that square after the next tick.',
+    'level.will_hit(square) says if a fireball would hit me if I stepped onto that square now.',
     'It works just like guard.would_see() did in the warehouse.',
     'The square to my right is (griblo.x() + 1, griblo.y()).',
-    'If it will burn, griblo.wait(). Otherwise, step.',
+    'While it will hit, griblo.wait(). Then step.',
   ],
   map: [
     '###F###F###',
@@ -135,7 +135,7 @@ griblo = Griblo()
 
 while griblo.look("right") != "wall":
     next_square = (griblo.x() + 1, griblo.y())
-    # TODO: wait while that square will burn.
+    # TODO: wait while a fireball would hit that square.
     griblo.move("right")
 `),
     lib('griblo.py'),
@@ -301,15 +301,14 @@ const longDrain: LevelDef = {
   title: 'The Long Drain',
   intro: [
     'A winding drain full of spikes leads to the crate that can fill the hole.',
-    'Griblo still remembers how he found his way through the winding corridor in the warehouse.',
+    'Steering a golem around every corner by hand? No thank you. Griblo wants a golem that finds its own way.',
   ],
-  outro: ['One function, two walkers. Griblo and the golem both know how to follow a corridor now.'],
+  outro: ['AutoGolem: a Golem that knows how to follow a corridor. Griblo only had to teach it once.'],
   hints: [
-    'step_along() only works for Griblo, because it uses griblo.look() and griblo.move().',
-    'Give it a parameter: def step_along(walker, came_from). Then use walker.look() and walker.move().',
-    'Golems and Griblo both have look() and move(), so step_along(golem, ...) just works.',
-    'level.what_is(HOLE) tells you what is on the hole square. Keep going while it is still "hole".',
-    'The golem starts below me, so it "came from" up.',
+    'Remember the winding corridor in the warehouse? Try every direction, but never the one you came from.',
+    'Inside the class, the golem is self: self.look(direction) and self.move(direction).',
+    'self.came_from remembers where the golem came from. After a step, update it with OPPOSITE[direction].',
+    'level.what_is(HOLE) tells you what is on the hole square. Keep stepping while it is still "hole".',
   ],
   map: [
     '#############',
@@ -330,21 +329,24 @@ from griblo import Golem, Griblo, level
 OPPOSITE: dict[str, str] = {"up": "down", "down": "up", "left": "right", "right": "left"}
 HOLE: tuple[int, int] = (7, 1)
 
+
+class AutoGolem(Golem):
+    """A golem that can follow a corridor all by itself."""
+
+    def __init__(self, direction: str) -> None:
+        super().__init__(direction)
+        # The golem rises next to Griblo, so it "came from" Griblo's side.
+        self.came_from: str = OPPOSITE[direction]
+
+    def step_along(self) -> None:
+        """Take one step along the corridor, without turning back."""
+        # TODO
+        pass
+
+
 griblo = Griblo()
-
-
-def step_along(came_from: str) -> str:
-    """Take one step along a corridor. Returns where we came from."""
-    for direction in ["up", "down", "left", "right"]:
-        if direction != came_from and griblo.look(direction) != "wall":
-            griblo.move(direction)
-            return OPPOSITE[direction]
-    return came_from
-
-
-golem: Golem = griblo.summon("down")
-came_from = "up"
-# TODO: make step_along() work for the golem, and walk it until the hole is filled.
+golem = AutoGolem("down")
+# TODO: let the golem find its own way until the hole is filled.
 
 while griblo.look("right") != "wall":
     griblo.move("right")
@@ -362,38 +364,40 @@ const lookout: LevelDef = {
   number: 8,
   title: "Hilbert's Lookout",
   intro: [
-    'THERE he is! Hilbert the Hat-Thief, pacing along a ledge, wearing Griblo\'s hat.',
-    'He keeps watch through the gaps. If he sees Griblo, he will run.',
+    'Hilbert must be close. He has paid a guard to keep watch from a ledge above the tunnel.',
+    'The guard looks down through the gaps. If he sees Griblo, he will raise the alarm.',
     'And the tunnel below has a launcher in it, too.',
   ],
-  outro: ['Hilbert never looked down. Griblo is right behind him now.'],
+  outro: ["The guard never noticed a thing. Griblo is right on Hilbert's trail now."],
   hints: [
-    'level.hilbert() gives you Hilbert. Open hilbert.py: Hilbert is a kind of Guard!',
-    'So hilbert.would_see(square) works, just like for guards.',
-    'Write is_safe(square): safe if it will not burn AND Hilbert would not see it.',
+    'level.guards() gives you a list of the guards. There is only one here: level.guards()[0].',
+    'guard.would_see(square) works just like in the warehouse.',
+    'Write is_safe(square): safe if no fireball will hit it AND the guard would not see it.',
     'Then: if is_safe(next_square), move. Otherwise, wait.',
+    "Guards can't see through golems. They can't walk through them, either...",
   ],
   map: [
     '#############',
-    '#H..........#',
+    '#!..........#',
     '###.####.####',
     '#G.........$#',
     '#####F#######',
   ],
-  mana: 12,
+  mana: 15,
   actionCap: 80,
+  maxGolems: 1,
   launchers: [{ dir: 'up', every: 3, offset: 1 }],
-  hilbert: { name: 'Hilbert', vision: 2, patrol: [...steps('right', 10), ...steps('left', 10)] },
+  guards: [{ name: 'Gunther', vision: 2, patrol: [...steps('right', 10), ...steps('left', 10)] }],
   files: [
     main(`
-from griblo import Griblo, Hilbert, level
+from griblo import Griblo, Guard, level
 
 griblo = Griblo()
-hilbert: Hilbert = level.hilbert()
+guard: Guard = level.guards()[0]
 
 
 def is_safe(square: tuple[int, int]) -> bool:
-    # TODO: not safe if it will burn, or if Hilbert would see it.
+    # TODO: not safe if a fireball will hit it, or if the guard would see it.
     return True
 
 
@@ -405,8 +409,8 @@ while griblo.look("right") != "wall":
         griblo.wait()
 `),
     lib('griblo.py'),
-    lib('hilbert.py'),
     lib('guard.py'),
+    lib('golem.py'),
     lib('world.py'),
   ],
 };
@@ -419,15 +423,14 @@ const barricade: LevelDef = {
   title: 'The Barricade',
   intro: [
     'Hilbert ran this way. A launcher guards the tunnel, and there is a hole in the floor.',
-    'Griblo only has enough power for one golem, and the golem has two jobs.',
   ],
   outro: ['A crate makes a fine wall. Fireballs think so too.'],
   hints: [
     'Crates stop fireballs, just like golems do.',
     'Push one crate into the hole, and the other one in front of the launcher.',
     'Stay in your nook until the launcher is blocked! Fire flies all the way along the tunnel.',
-    'Some fireballs may still be flying when you step out. level.will_burn() helps.',
-    'Your WalkingGolem from before would be handy here.',
+    'Some fireballs may still be flying when you step out. level.will_hit() helps.',
+    'The WalkingGolem class from A Better Golem would be handy here. Copy it over.',
   ],
   map: [
     '############',
@@ -467,8 +470,7 @@ const hatThief: LevelDef = {
   title: 'Hilbert the Hat-Thief',
   intro: [
     "Hilbert's hideout. He paces up and down his hall, still wearing Griblo's hat and robe.",
-    'A hole blocks the way in. Griblo must not be seen. This is a job for a golem.',
-    'Walk a golem INTO Hilbert to grab him.',
+    'A hole blocks the way in. Griblo must not be seen. Catch Hilbert by walking into him with a golem.',
   ],
   outro: [
     'The golem holds Hilbert upside down until the hat, the robe and three socks fall out.',
@@ -476,6 +478,7 @@ const hatThief: LevelDef = {
     'In Hilbert\'s pockets: a map of the ASTRAL BANK, with a big X on the vault. Chapter 1 complete!',
   ],
   hints: [
+    'Hilbert is a kind of Guard (open hilbert.py), so hilbert.position() and hilbert.would_see() work.',
     'First fill the hole: walk the golem along the spikes and push the crate up.',
     'Then walk the golem into the hall. Hilbert cannot walk through a golem - he gets stuck.',
     'When Hilbert is right next to the golem, move the golem into him.',
@@ -509,11 +512,10 @@ STEPS: dict[str, tuple[int, int]] = {
 griblo = Griblo()
 golem: Golem = griblo.summon("down")
 
-# TODO 1: fill the hole and walk the golem into Hilbert's hall.
+# TODO: catch Hilbert.
 
 hilbert: Hilbert = level.hilbert()
 while level.hilbert() is not None:
-    # TODO 2: if Hilbert is right next to the golem, move into him. Otherwise wait.
     golem.wait()
 `),
     lib('griblo.py'),

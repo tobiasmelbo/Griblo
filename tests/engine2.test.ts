@@ -98,16 +98,16 @@ describe('fireballs', () => {
     expect(call(e, 'fireballs').value).toEqual([]);
   });
 
-  it('will_burn predicts the next tick', () => {
+  it('will_hit predicts the next tick', () => {
     const e = new Engine(fire(10, 2));
-    expect(call(e, 'will_burn', 2, 2).value).toBe(false);
+    expect(call(e, 'will_hit', 2, 2).value).toBe(false);
     call(e, 'wait'); // tick 1
-    expect(call(e, 'will_burn', 2, 2).value).toBe(true); // fires on tick 2
+    expect(call(e, 'will_hit', 2, 2).value).toBe(true); // fires on tick 2
     call(e, 'wait');
-    expect(call(e, 'will_burn', 2, 3).value).toBe(true);
-    expect(call(e, 'will_burn', 2, 2).value).toBe(true); // the fireball is on it right now
+    expect(call(e, 'will_hit', 2, 3).value).toBe(true);
+    expect(call(e, 'will_hit', 2, 2).value).toBe(true); // the fireball is on it right now: walking in gets hit
     call(e, 'wait');
-    expect(call(e, 'will_burn', 2, 2).value).toBe(false);
+    expect(call(e, 'will_hit', 2, 2).value).toBe(false);
   });
 
   it('burn Griblo', () => {

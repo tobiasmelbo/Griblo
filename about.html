@@ -113,7 +113,17 @@
         <h3>Fonts and art</h3>
         <p>
           No fonts are downloaded: the game uses fonts already on your computer (Tahoma, Verdana, Lucida Console, Courier
-          New, Consolas). The map is plain ASCII text. The Griblo sticker art is made by the game's author.
+          New, Consolas). The map is plain ASCII text. The Griblo sticker pictures were generated with Google Gemini
+          under the direction of the game's author, then cut out and pixelated for the game.
+        </p>
+
+        <h2>Your progress</h2>
+        <p>
+          Your progress and code are saved in this browser only. <span id="progress-summary"></span>
+        </p>
+        <p>
+          <button id="reset-progress" class="btn">Reset progress</button>
+          <span id="reset-done" hidden>Done. Everything is back to the start.</span>
         </p>
 
         <h2>The game itself</h2>
@@ -123,5 +133,22 @@
         </p>
       </div>
     </article>
+    <script type="module">
+      import { store } from '/src/ui/storage.ts';
+
+      const summary = document.getElementById('progress-summary');
+      const showSummary = () => {
+        const n = store.completed().size;
+        summary.textContent = `You have finished ${n} level${n === 1 ? '' : 's'}.`;
+      };
+      showSummary();
+
+      document.getElementById('reset-progress').onclick = () => {
+        if (!confirm('Reset all progress? Finished levels and all the code you wrote will be forgotten. This cannot be undone.')) return;
+        store.reset();
+        showSummary();
+        document.getElementById('reset-done').hidden = false;
+      };
+    </script>
   </body>
 </html>

@@ -1,20 +1,15 @@
 from griblo import Griblo, level
 
-STEPS: dict[str, tuple[int, int]] = {"up": (0, -1), "down": (0, 1), "left": (-1, 0), "right": (1, 0)}
+CLOCKWISE: list[str] = ["up", "right", "down", "left"]
 
 griblo = Griblo()
+facing = 1  # start facing right
 
-
-def sneak(direction: str) -> None:
-    dx, dy = STEPS[direction]
-    while level.will_burn((griblo.x() + dx, griblo.y() + dy)):
-        griblo.wait()
-    griblo.move(direction)
-
-
-while griblo.x() < 8:
-    sneak("right")
-sneak("down")  # the potion
-sneak("up")
-while griblo.look("right") != "wall":
-    sneak("right")
+while level.gold_left() > 0:
+    # Right hand on the wall: try right, straight on, left, and back.
+    for turn in [1, 0, 3, 2]:
+        direction = CLOCKWISE[(facing + turn) % 4]
+        if griblo.look(direction) != "wall":
+            griblo.move(direction)
+            facing = (facing + turn) % 4
+            break

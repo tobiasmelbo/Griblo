@@ -10,7 +10,7 @@ Three chapters, ten levels each. Every level has a reference solution in `tests/
 
 1. **The Warehouse:** method calls, loops, `look()`, public and protected attributes, subclasses and constructors, a corridor-following algorithm, mana and potions, overriding with `super()`, and sneaking past guards.
 2. **The Sewers:** Griblo's new staff summons golems. They push crates, walk over spikes and stop fireballs. The chapter ends with catching Hilbert the Hat-Thief.
-3. **The Astral Bank:** the big heist. Nothing new is introduced; each level tests how well the earlier ideas can be combined. Examples are a nearest-first route planner, a right-hand-rule maze walker, a squad of golems in a list, and a final escape.
+3. **The Astral Bank:** the big heist. Nothing new is introduced; each level tests how well the earlier ideas can be combined. Examples are a nearest-first route planner, planning around mana potions, a right-hand-rule maze walker, a golem that sorts crates into holes, a breadth-first path finder, and a final escape.
 
 ## Running it
 
@@ -47,7 +47,7 @@ main thread (UI)                         Web Worker
 | `src/ui/` | Editor, map renderer, replay, sticker, storage |
 | `python/griblo/` | The Python package players import |
 | `tests/` | Vitest tests and a reference solution for each level |
-| `public/assets/` | Art (put the sticker at `public/assets/griblo.png`) |
+| `public/assets/` | Sticker art (generated with Google Gemini; `scripts/sticker_art.py` turns `claude_context/griblos/*.jpg` into these) |
 
 ## Technologies and licenses
 

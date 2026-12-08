@@ -12,12 +12,16 @@ const TILE_CHAR: Record<Tile, string> = {
   launcher: 'F',
 };
 
-export function renderGrid(pre: HTMLElement, map: ParsedMap, frame: Frame) {
+/**
+ * `animate` is true when playing forward one tick: fireballs then slide in
+ * from the square they just left, so you can see which way they fly.
+ */
+export function renderGrid(pre: HTMLElement, map: ParsedMap, frame: Frame, animate = false) {
   const gold = new Set(frame.gold.map(([x, y]) => key(x, y)));
   const potions = new Set(frame.potions.map(([x, y]) => key(x, y)));
   const crates = new Set(frame.crates.map(([x, y]) => key(x, y)));
   const filled = new Set(frame.filled.map(([x, y]) => key(x, y)));
-  const fireballs = new Set(frame.fireballs.map((f) => key(f.x, f.y)));
+  const fireballs = new Map(frame.fireballs.map((f) => [key(f.x, f.y), f.dir]));
   const golems = new Set(frame.golems.map((g) => key(g.x, g.y)));
   const guards = new Set(frame.guards.map((g) => key(g.x, g.y)));
   const watchers = frame.hilbert ? [...frame.guards, frame.hilbert] : frame.guards;
@@ -46,7 +50,7 @@ export function renderGrid(pre: HTMLElement, map: ParsedMap, frame: Frame) {
       if (gold.has(k)) [ch, cls] = ['$', 't-gold'];
       if (potions.has(k)) [ch, cls] = ['m', 't-potion'];
       if (crates.has(k)) [ch, cls] = ['C', 't-crate'];
-      if (fireballs.has(k)) [ch, cls] = ['*', 't-fireball'];
+      if (fireballs.has(k)) [ch, cls] = ['*', `t-fireball fly-${fireballs.get(k)}`];
       if (guards.has(k)) [ch, cls] = ['!', 't-guard'];
       if (frame.hilbert && frame.hilbert.x === x && frame.hilbert.y === y) [ch, cls] = ['H', 't-hilbert'];
       if (golems.has(k)) [ch, cls] = ['&', 't-golem'];
@@ -60,7 +64,7 @@ export function renderGrid(pre: HTMLElement, map: ParsedMap, frame: Frame) {
     }
     rows.push(row);
   }
-  pre.innerHTML = `<div class="grid-rows">${rows.join('\n')}</div>`;
+  pre.innerHTML = `<div class="grid-rows${animate ? ' animate' : ''}">${rows.join('\n')}</div>`;
 }
 
 interface LegendEntry {

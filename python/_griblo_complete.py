@@ -67,5 +67,28 @@ def doc(index):
         return ""
 
 
+def signature(source, line, column):
+    """The call the cursor is inside, as JSON, or "null" outside any call.
+
+    {"name": ..., "params": ["direction: str", ...], "index": 0, "ret": "-> None", "doc": ...}
+    `index` is the parameter the cursor is on (None if past the last one).
+    """
+    try:
+        sigs = jedi.Script(source, path=PLAYER_MAIN, environment=_env).get_signatures(line, column)
+    except Exception:  # noqa: BLE001 - half-typed code can confuse Jedi
+        sigs = []
+    if not sigs:
+        return "null"
+    sig = sigs[0]
+    try:
+        params = [p.to_string() for p in sig.params if p.name not in ("self", "cls")]
+        text = sig.to_string()
+        ret = text[text.rindex(")") + 1:].strip() if ")" in text else ""
+        doc = sig.docstring(raw=True) or ""
+    except Exception:  # noqa: BLE001
+        return "null"
+    return json.dumps({"name": sig.name, "params": params, "index": sig.index, "ret": ret, "doc": doc})
+
+
 def warm_up():
     complete("from griblo import Griblo, level\nGriblo().", 2, 9)

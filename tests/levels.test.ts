@@ -3,7 +3,7 @@ import { readFileSync } from 'node:fs';
 import { loadPyodide, type PyodideInterface } from 'pyodide';
 import { beforeAll, describe, expect, it } from 'vitest';
 import { Engine } from '../src/engine/engine';
-import { ALL_LEVELS } from '../src/levels';
+import { ALL_LEVELS, CHAPTERS } from '../src/levels';
 import { installPython, runLevel } from '../src/sim/python';
 
 let py: PyodideInterface;
@@ -16,6 +16,16 @@ const byId = (id: string) => ALL_LEVELS.find((l) => l.id === id)!;
 const solution = (id: string) => readFileSync(`tests/solutions/${id}.py`, 'utf8');
 const run = (id: string, main: string, extra: Record<string, string> = {}) =>
   runLevel(py, byId(id), { 'main.py': main, ...extra });
+
+describe('level order', () => {
+  it('ids and numbers follow the play order in every chapter', () => {
+    for (const [ci, chapter] of CHAPTERS.entries()) {
+      expect(chapter.levels.map((l) => [l.id, l.chapter, l.number])).toEqual(
+        chapter.levels.map((_, i) => [`ch${ci}-${String(i + 1).padStart(2, '0')}`, ci, i + 1]),
+      );
+    }
+  });
+});
 
 describe('levels', () => {
   for (const lvl of ALL_LEVELS) {

@@ -29,9 +29,17 @@ function without(id: string, from: string, to: string) {
 const lost = (reason: string) => expect.objectContaining({ outcome: 'lost', reason });
 
 describe('Chapter 1: The Sewers', () => {
-  it('1-08: ignoring the fire burns, ignoring Hilbert lets him escape', () => {
-    expect(run('ch1-08', without('ch1-08', 'not level.will_burn(square) and ', ''))).toEqual(lost('burned'));
-    expect(run('ch1-08', without('ch1-08', ' and not hilbert.would_see(square)', ''))).toEqual(lost('escaped'));
+  it('1-07: AutoGolem without remembering where it came from goes back and forth', () => {
+    expect(run('ch1-07', without('ch1-07', '                self.came_from = OPPOSITE[direction]\n', '')).outcome).not.toBe('won');
+  });
+
+  it('1-08: ignoring the fire burns, ignoring the guard gets caught', () => {
+    expect(run('ch1-08', without('ch1-08', 'not level.will_hit(square) and ', ''))).toEqual(lost('burned'));
+    expect(run('ch1-08', without('ch1-08', ' and not guard.would_see(square)', ''))).toEqual(lost('caught'));
+  });
+
+  it('1-08: a golem can shut the guard in instead', () => {
+    expect(run('ch1-08', solution('ch1-08-golem')).outcome).toBe('won');
   });
 
   it('1-09: filling the hole without barricading the launcher burns', () => {
@@ -49,7 +57,7 @@ describe('Chapter 2: The Astral Bank', () => {
 
   it('2-02: needs the golem shield and the fire check', () => {
     expect(run('ch2-02', without('ch2-02', 'shield: Golem = griblo.summon("right")\nfor _ in range(6):\n    shield.move("right")', ''))).toEqual(lost('caught'));
-    expect(run('ch2-02', without('ch2-02', '    while level.will_burn((griblo.x() + dx, griblo.y() + dy)):\n        griblo.wait()\n', ''))).toEqual(lost('burned'));
+    expect(run('ch2-02', without('ch2-02', '    while level.will_hit((griblo.x() + dx, griblo.y() + dy)):\n        griblo.wait()\n', ''))).toEqual(lost('burned'));
   });
 
   it('2-03: collecting top to bottom runs out of mana', () => {
@@ -57,30 +65,32 @@ describe('Chapter 2: The Astral Bank', () => {
     expect(run('ch2-03', src)).toEqual(lost('mana'));
   });
 
-  it('2-05: needs the golem plug and the walking-guard check', () => {
-    // Without the plug, the cubby guard always sees the next square, so Griblo waits forever.
-    expect(run('ch2-05', without('ch2-05', 'plug: Golem = griblo.summon("right")\nfor _ in range(4):\n    plug.move("right")\nplug.move("down")', '')).outcome).toBe('lost');
-    expect(run('ch2-05', without('ch2-05', '    if is_safe((griblo.x() + 1, griblo.y())):', '    if True:'))).toEqual(lost('caught'));
+  it('2-04: nearest-first without planning for potions runs out of mana', () => {
+    expect(run('ch2-04', without('ch2-04', '    if potions and griblo.mana() < needed:', '    if False:'))).toEqual(lost('mana'));
   });
 
-  it('2-06: the warehouse corridor trick does not solve the maze', () => {
-    expect(run('ch2-06', solution('ch0-05')).outcome).not.toBe('won');
-  });
-
-  it('2-07: needs the potion and the fire check', () => {
-    expect(run('ch2-07', without('ch2-07', 'sneak("down")  # the potion\nsneak("up")\n', ''))).toEqual(lost('mana'));
-    expect(run('ch2-07', without('ch2-07', '    while level.will_burn((griblo.x() + dx, griblo.y() + dy)):\n        griblo.wait()\n', ''))).toEqual(lost('burned'));
-  });
-
-  it('2-09: needs the hiding place and the golem in front of the launcher', () => {
-    expect(run('ch2-09', without('ch2-09', 'sneak("down")  # hide', '# hide').replace('sneak("up")\n', ''))).toEqual(lost('burned'));
+  it('2-05: needs the hiding place and the golem in front of the launcher', () => {
+    expect(run('ch2-05', without('ch2-05', 'sneak("down")  # hide', '# hide').replace('sneak("up")\n', ''))).toEqual(lost('burned'));
     // Without parking, the golem is left standing in Griblo's way.
-    expect(run('ch2-09', without('ch2-09', 'golem.walk("right", 4)  # park', '# park')).outcome).toBe('lost');
+    expect(run('ch2-05', without('ch2-05', 'golem.walk("right", 4)  # park', '# park')).outcome).toBe('lost');
+  });
+
+  it('2-07: the warehouse corridor trick does not solve the maze', () => {
+    expect(run('ch2-07', solution('ch0-05')).outcome).not.toBe('won');
+  });
+
+  it('2-08: crates that cross paths get stuck', () => {
+    expect(run('ch2-08', without('ch2-08', 'holes = sorted(find("hole"))', 'holes = sorted(find("hole"), reverse=True)')).outcome).not.toBe('won');
+  });
+
+  it('2-09: walking straight at the pouches does not work', () => {
+    expect(run('ch2-09', solution('ch2-03')).outcome).not.toBe('won');
+    expect(run('ch2-09', solution('ch2-07')).outcome).not.toBe('won');
   });
 
   it('2-10: needs the guard check and the fire check', () => {
     expect(run('ch2-10', without('ch2-10', '    for guard in level.guards():', '    for guard in []:'))).toEqual(lost('caught'));
-    expect(run('ch2-10', without('ch2-10', '    if level.will_burn(square):', '    if False:'))).toEqual(lost('burned'));
+    expect(run('ch2-10', without('ch2-10', '    if level.will_hit(square):', '    if False:'))).toEqual(lost('burned'));
   });
 });
 

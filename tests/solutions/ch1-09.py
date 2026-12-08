@@ -23,7 +23,7 @@ STEPS: dict[str, tuple[int, int]] = {"up": (0, -1), "down": (0, 1), "left": (-1,
 
 def sneak(direction: str) -> None:
     dx, dy = STEPS[direction]
-    while level.will_burn((griblo.x() + dx, griblo.y() + dy)):
+    while level.will_hit((griblo.x() + dx, griblo.y() + dy)):
         griblo.wait()
     griblo.move(direction)
 

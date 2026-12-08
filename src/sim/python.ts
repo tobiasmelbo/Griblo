@@ -96,3 +96,25 @@ export function completionDoc(py: PyodideInterface, index: number): string {
     mod.destroy();
   }
 }
+
+/** The function call the cursor is inside: shown while typing the arguments. */
+export interface SignatureInfo {
+  name: string;
+  /** e.g. ["direction: Literal['up', 'down', 'left', 'right']"] */
+  params: string[];
+  /** Which parameter the cursor is on, or null when past the last one. */
+  index: number | null;
+  /** e.g. "-> None" */
+  ret: string;
+  doc: string;
+}
+
+/** line is 1-based, column 0-based. */
+export function signature(py: PyodideInterface, source: string, line: number, column: number): SignatureInfo | null {
+  const mod = py.pyimport('_griblo_complete');
+  try {
+    return JSON.parse(mod.signature(source, line, column) as string) as SignatureInfo | null;
+  } finally {
+    mod.destroy();
+  }
+}

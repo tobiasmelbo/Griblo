@@ -71,7 +71,7 @@ const lobby: LevelDef = {
   hints: [
     'Golems block what guards can see, not just fireballs.',
     'A golem in front of you hides you from the guard. But it only covers the front.',
-    'The launchers drop fire from above. level.will_burn() still works behind a golem.',
+    'The launchers drop fire from above. level.will_hit() still works behind a golem.',
   ],
   map: [
     '####F####F####',
@@ -108,7 +108,7 @@ const countingRoom: LevelDef = {
     'Write walk_to(square): move left or right until x matches, then up or down until y matches.',
     'Going for the pouches from top to bottom costs too much mana.',
     'Always go for the NEAREST pouch next. Distance is abs(x1 - x2) + abs(y1 - y2).',
-    'min(pouches, key=...) finds the one with the smallest distance.',
+    'min(a_list, key=a_function) finds the item that gives the smallest answer. Try it with a function that works out the distance.',
   ],
   map: [
     '###########',
@@ -130,10 +130,83 @@ const countingRoom: LevelDef = {
 };
 
 // ---------------------------------------------------------------------------
-const depositBoxes: LevelDef = {
+const pettyCash: LevelDef = {
   id: 'ch2-04',
   chapter: 2,
   number: 4,
+  title: 'Petty Cash',
+  intro: [
+    'The petty cash office. Pouches lie around on the desks, and somebody has left two mana potions out.',
+    'Griblo is running low again. Grabbing the nearest pouch every time will leave him stranded.',
+  ],
+  outro: ['Griblo drank exactly when he needed to, and not a sip before. A proper planner.'],
+  hints: [
+    'Start like in the Counting Room: find every pouch, and walk to the nearest one.',
+    'Find the potions the same way: level.what_is() says "potion".',
+    'Before going for a pouch, ask: if I walk there, will I have enough mana left to reach a potion afterwards?',
+    'Need = distance to the pouch + distance from that pouch to its nearest potion. If griblo.mana() is less than that, drink first.',
+    'Walking over a pouch or a potion picks it up, even on the way somewhere else. Scan the map again each time round the loop, so your lists stay right.',
+  ],
+  map: [
+    '#############',
+    '#G..........#',
+    '#.........$.#',
+    '#.$.......$.#',
+    '#.....$.....#',
+    '#...........#',
+    '#...m.m.....#',
+    '#...$.......#',
+    '#############',
+  ],
+  mana: 15,
+  potionMana: 5,
+  actionCap: 150,
+  files: [
+    job(['Collect every pouch.', 'There is not enough mana without the potions, and no mana to waste on them either.'], 'Griblo, level'),
+    lib('griblo.py'),
+    lib('world.py'),
+  ],
+};
+
+// ---------------------------------------------------------------------------
+const vaultDoor: LevelDef = {
+  id: 'ch2-05',
+  chapter: 2,
+  number: 5,
+  title: 'The Vault Door',
+  intro: [
+    'The vault door only opens for the "Astral Banker" himself.',
+    'Behind it: a hole, a launcher at the far end, and the gold. The exit is back where Griblo came in.',
+    'Once the door is open, fire can fly all the way down the corridor.',
+  ],
+  outro: ['The first pouch from the vault. There is plenty more further in.'],
+  hints: [
+    'Opening the door lets the fire through. Find somewhere to hide while the golem works.',
+    'After the golem steps off the square it was summoned on, that square is a nice safe alcove.',
+    'Fill the hole, then park the golem right in front of the launcher.',
+    'Fireballs that were already flying keep going. will_hit() all the way.',
+  ],
+  map: [
+    '##############',
+    '#DG+....O..$.F',
+    '####.###C#####',
+    '####^^^^^#####',
+    '##############',
+  ],
+  mana: 25,
+  actionCap: 150,
+  doorName: 'Astral Banker',
+  needsExit: true,
+  maxGolems: 1,
+  launchers: [{ dir: 'left', every: 3 }],
+  files: [job(['Open the vault, take the gold, and get back out to the exit.']), ...ALL_LIBS],
+};
+
+// ---------------------------------------------------------------------------
+const depositBoxes: LevelDef = {
+  id: 'ch2-06',
+  chapter: 2,
+  number: 6,
   title: 'Deposit Boxes',
   intro: [
     'Two holes in the vault floor. Two heavy deposit boxes in the room below.',
@@ -144,7 +217,7 @@ const depositBoxes: LevelDef = {
     'A golem can only push. To push a crate up, the golem must be BELOW it.',
     'So first push each crate sideways until it is under a hole, then get below it.',
     'The spikes along the bottom are a handy walkway for a golem.',
-    'Draw it on paper first! Then write it as walk() calls.',
+    'Draw it on paper first! A WalkingGolem like the one in A Better Golem saves a lot of typing.',
   ],
   map: [
     '###########',
@@ -162,45 +235,10 @@ const depositBoxes: LevelDef = {
 };
 
 // ---------------------------------------------------------------------------
-const shiftChange: LevelDef = {
-  id: 'ch2-05',
-  chapter: 2,
-  number: 5,
-  title: 'Shift Change',
-  intro: [
-    'One guard walks the corridor above. Another stands in a cubby below, looking up.',
-    'The one below never moves and never blinks.',
-  ],
-  outro: ['The cubby guard spent the whole time staring at a golem. He seemed happy enough.'],
-  hints: [
-    'You cannot wait for the cubby guard to look away. He never does.',
-    'But a golem in the gap blocks his view for good.',
-    'Then deal with the walking guard like before: check would_see for every guard.',
-  ],
-  map: [
-    '##############',
-    '#......!.....#',
-    '###.####.###.#',
-    '#G..........$#',
-    '######.#######',
-    '######!#######',
-    '##############',
-  ],
-  mana: 15,
-  actionCap: 100,
-  maxGolems: 1,
-  guards: [
-    { name: 'Hamish', vision: 2, patrol: [...steps('left', 6), ...steps('right', 11), ...steps('left', 5)] },
-    { name: 'Dorothy', vision: 3, patrol: ['wait'] },
-  ],
-  files: [job(['Get the gold without either guard seeing you.']), ...ALL_LIBS],
-};
-
-// ---------------------------------------------------------------------------
 const maze: LevelDef = {
-  id: 'ch2-06',
+  id: 'ch2-07',
   chapter: 2,
-  number: 6,
+  number: 7,
   title: 'The Vault Maze',
   intro: [
     'The vault is a maze, built to confuse robbers. Four pouches are hidden in its dead ends.',
@@ -230,106 +268,88 @@ const maze: LevelDef = {
 };
 
 // ---------------------------------------------------------------------------
-const fireHall: LevelDef = {
-  id: 'ch2-07',
-  chapter: 2,
-  number: 7,
-  title: 'The Fire Hall',
-  intro: [
-    'Four launchers, all firing at different speeds. And Griblo is low on mana again.',
-    'There is a potion tucked away in a side alcove.',
-  ],
-  outro: ['Through the fire and out the other side. Griblo smells faintly of toast.'],
-  hints: [
-    'You wrote sneak(direction) before: wait while the next square will burn, then move.',
-    'Every move costs mana, even sneaky ones. Count them.',
-    'The potion is in the alcove below the corridor. Sneak down and back up.',
-  ],
-  map: [
-    '##F##F###F##F##',
-    '##.##.###.##.##',
-    '#G...........$#',
-    '##.##.##m.##.##',
-    '###############',
-  ],
-  mana: 11,
-  potionMana: 4,
-  actionCap: 120,
-  launchers: [
-    { dir: 'down', every: 3 },
-    { dir: 'down', every: 4, offset: 1 },
-    { dir: 'down', every: 3, offset: 2 },
-    { dir: 'down', every: 5, offset: 3 },
-  ],
-  files: [job(['Get to the gold at the end of the hall.'], 'Griblo, level'), lib('griblo.py'), lib('world.py')],
-};
-
-// ---------------------------------------------------------------------------
-const squad: LevelDef = {
+const sortingVault: LevelDef = {
   id: 'ch2-08',
   chapter: 2,
   number: 8,
-  title: 'Golem Squad',
+  title: 'The Sorting Vault',
   intro: [
-    'Three launchers pouring fire non-stop. No gaps, ever.',
-    "Griblo's staff is at full power now: three golems at once.",
+    'Four holes in the vault floor, and four deposit boxes scattered in the room below.',
+    'Doing it box by box, step by step, would take all night. Griblo needs a golem that knows how to do it for ANY box and ANY hole.',
   ],
-  outro: ['Three golems, standing to attention. Griblo salutes them on the way past.'],
+  outro: ['Four boxes, four holes, one very organised golem.'],
   hints: [
-    'A golem standing in the gap under a launcher plugs it.',
-    'Doing the same thing three times? Use a loop - and keep the golems in a list.',
-    'golems: list[Golem] = [] and then golems.append(golem)',
-    'The lanes are at x = 3, 7 and 11. Stop just before each one and summon a golem into it.',
+    'Scan the map for every "hole" and every "crate", like in the Counting Room.',
+    'Which box goes in which hole? If two boxes cross paths, one gets stuck behind the other.',
+    'Pair them up from left to right: sorted() the lists, then zip(crates, holes).',
+    'Write a Golem subclass. Give it walk_to(x, y) that travels along the spike row, where nothing is in the way.',
+    'Then push_crate_to(crate, hole): stand beside the box and push it sideways under the hole, then go below it and push up.',
   ],
   map: [
-    '###F###F###F###',
-    '###.###.###.###',
-    '#G...........$#',
+    '###############',
+    '#G..O.O..O.O.$#',
+    '#.##.#.##.#.###',
+    '#..C.C....C.C.#',
+    '#^^^^^^^^^^^^^#',
     '###############',
   ],
-  mana: 22,
-  actionCap: 100,
-  maxGolems: 3,
-  launchers: [
-    { dir: 'down', every: 1 },
-    { dir: 'down', every: 1 },
-    { dir: 'down', every: 1 },
-  ],
-  files: [job(['Get past all three launchers to the gold.']), ...ALL_LIBS],
+  mana: 16,
+  actionCap: 200,
+  maxGolems: 1,
+  files: [job(['Fill all four holes, then get the gold.']), ...ALL_LIBS],
 };
 
 // ---------------------------------------------------------------------------
-const vaultDoor: LevelDef = {
+const pillarHall: LevelDef = {
   id: 'ch2-09',
   chapter: 2,
   number: 9,
-  title: 'The Vault Door',
+  title: 'The Pillar Hall',
   intro: [
-    'The vault door only opens for the "Astral Banker" himself.',
-    'Behind it: a hole, a launcher at the far end, and the gold. The exit is back where Griblo came in.',
-    'Once the door is open, fire can fly all the way down the corridor.',
+    'A grand hall full of marble pillars, with holes where the floor has given way.',
+    'Five pouches are tucked away behind them. Walking straight at a pouch will not work here.',
   ],
-  outro: ['The vault is empty. Well - it is now.'],
+  outro: ['Breadth-first search: try every square one step away, then two, then three... Griblo never takes a wrong turn again.'],
   hints: [
-    'Opening the door lets the fire through. Find somewhere to hide while the golem works.',
-    'After the golem steps off the square it was summoned on, that square is a nice safe alcove.',
-    'Fill the hole, then park the golem right in front of the launcher.',
-    'Fireballs that were already flying keep going. will_burn() all the way.',
+    'Walking straight at a pouch, like in the Counting Room, hits a pillar or falls in a hole. find_path() has to find a way around.',
+    'Breadth-first search: start with a queue holding just the start square. Take squares off the front, and add their neighbours to the back.',
+    'Only add a neighbour if it is not a "wall" or a "hole", and you have not seen it before.',
+    'Keep a dict came_from[neighbour] = (square, direction). When you reach the goal, follow it back to the start.',
+    'Following came_from back gives the directions in reverse order. .reverse() them, then griblo.move() each one.',
+    'from collections import deque gives you a fast queue: queue.append(...) and queue.popleft().',
   ],
   map: [
-    '##############',
-    '#DG+....O..$.F',
-    '####.###C#####',
-    '####^^^^^#####',
-    '##############',
+    '###############',
+    '#G....#....O.$#',
+    '#..O..#..#....#',
+    '#.#####..#.##.#',
+    '#....$#..O..#.#',
+    '#.##..O..##.#.#',
+    '#$#......#$...#',
+    '#....O.#.....$#',
+    '###############',
   ],
-  mana: 25,
+  mana: 33,
   actionCap: 150,
-  doorName: 'Astral Banker',
-  needsExit: true,
-  maxGolems: 1,
-  launchers: [{ dir: 'left', every: 3 }],
-  files: [job(['Open the vault, take the gold, and get back out to the exit.']), ...ALL_LIBS],
+  files: [
+    main(`
+from collections import deque
+
+from griblo import Griblo, level
+
+# Collect every pouch in the hall. Mind the pillars and the holes!
+
+griblo = Griblo()
+
+
+def find_path(start: tuple[int, int], goal: tuple[int, int]) -> list[str]:
+    """The directions to walk from start to goal, going around walls and holes."""
+    # TODO
+    return []
+`),
+    lib('griblo.py'),
+    lib('world.py'),
+  ],
 };
 
 // ---------------------------------------------------------------------------
@@ -351,8 +371,8 @@ const escape: LevelDef = {
   hints: [
     'Break it into parts: first the hole, then the corridor.',
     'The golem fills the hole from below. Griblo can wait where he starts - the guards cannot see him there.',
-    'In the corridor, a square is safe if no guard would see it AND it will not burn.',
-    'Combine your is_safe() from the Two Guards level with will_burn() from the sewers.',
+    'In the corridor, a square is safe if no guard would see it AND no fireball will hit it.',
+    'Combine your is_safe() from the Two Guards level with will_hit() from the sewers.',
   ],
   map: [
     '#################',
@@ -379,11 +399,11 @@ export const CHAPTER_2: LevelDef[] = [
   staffEntrance,
   lobby,
   countingRoom,
-  depositBoxes,
-  shiftChange,
-  maze,
-  fireHall,
-  squad,
+  pettyCash,
   vaultDoor,
+  depositBoxes,
+  maze,
+  sortingVault,
+  pillarHall,
   escape,
 ];

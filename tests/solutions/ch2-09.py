@@ -1,40 +1,47 @@
-from griblo import Golem, Griblo, level
+from collections import deque
+
+from griblo import Griblo, level
 
 STEPS: dict[str, tuple[int, int]] = {"up": (0, -1), "down": (0, 1), "left": (-1, 0), "right": (1, 0)}
-
-
-class WalkingGolem(Golem):
-    def __init__(self, direction: str) -> None:
-        super().__init__(direction)
-
-    def walk(self, direction: str, steps: int) -> None:
-        for _ in range(steps):
-            self.move(direction)
-
 
 griblo = Griblo()
 
 
-def sneak(direction: str) -> None:
-    dx, dy = STEPS[direction]
-    while level.will_burn((griblo.x() + dx, griblo.y() + dy)):
-        griblo.wait()
-    griblo.move(direction)
+def find_path(start: tuple[int, int], goal: tuple[int, int]) -> list[str]:
+    """The directions to walk from start to goal, going around walls and holes."""
+    came_from: dict[tuple[int, int], tuple[tuple[int, int], str] | None] = {start: None}
+    queue: deque[tuple[int, int]] = deque([start])
+    while queue:
+        square = queue.popleft()
+        if square == goal:
+            break
+        for direction, (dx, dy) in STEPS.items():
+            neighbour = (square[0] + dx, square[1] + dy)
+            if neighbour in came_from or level.what_is(neighbour) in ("wall", "hole"):
+                continue
+            came_from[neighbour] = (square, direction)
+            queue.append(neighbour)
+
+    path: list[str] = []
+    square = goal
+    while came_from[square] is not None:
+        square, direction = came_from[square]
+        path.append(direction)
+    path.reverse()
+    return path
 
 
-griblo.name = "Astral Banker"
-sneak("right")  # through the door
-sneak("right")
-golem = WalkingGolem("down")
-golem.walk("down", 1)
-sneak("down")  # hide in the alcove the golem just left
+def find(thing: str) -> list[tuple[int, int]]:
+    found: list[tuple[int, int]] = []
+    for y in range(level.height()):
+        for x in range(level.width()):
+            if level.what_is((x, y)) == thing:
+                found.append((x, y))
+    return found
 
-golem.walk("right", 4)
-golem.walk("up", 2)  # crate into the hole, then into the corridor
-golem.walk("right", 4)  # park in front of the launcher
 
-sneak("up")
-while griblo.x() < 11:
-    sneak("right")
-while griblo.look("left") != "wall":
-    sneak("left")
+while level.gold_left() > 0:
+    here = griblo.position()
+    paths = [find_path(here, pouch) for pouch in find("gold")]
+    for direction in min(paths, key=len):
+        griblo.move(direction)

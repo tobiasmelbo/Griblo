@@ -190,10 +190,10 @@ export class Engine {
         return { value: [this.map.width, this.map.height] };
       case 'fireballs':
         return { value: this.fireballs.map((f) => [f.x, f.y]) };
-      case 'will_burn': {
+      case 'will_hit': {
         const sq = square(args[0], args[1]);
         if (!sq) return { error: BAD_SQUARE };
-        // Hot now (walking in burns) or hot after the tick (the fire arrives).
+        // A fireball is on it now (stepping there walks into it), or one flies onto it this tick.
         const hot = this.fireballAt(sq[0], sq[1]) || this.nextFireballs(this.tick + 1).some((f) => f.x === sq[0] && f.y === sq[1]);
         return { value: hot };
       }

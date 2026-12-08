@@ -36,11 +36,15 @@ class Level:
         """Where every fireball is right now."""
         return [(x, y) for x, y in call("fireballs")]
 
-    def will_burn(self, square: tuple[int, int]) -> bool:
-        """Is it dangerous to step onto this (x, y) square now? True if there
-        is a fireball on it, or one will fly onto it during the next tick."""
+    def will_hit(self, square: tuple[int, int]) -> bool:
+        """Will a fireball hit Griblo if he steps onto this (x, y) square now?
+
+        Fireballs fly one square per tick until they hit something, then they
+        are gone. True if a fireball is on the square right now (Griblo would
+        walk into it), or if one will fly onto it during the next tick.
+        """
         x, y = square
-        return call("will_burn", x, y)
+        return call("will_hit", x, y)
 
 
 level: Level = Level()

@@ -42,6 +42,9 @@ const replay = new Replay();
 let level: LevelDef = LEVELS[0];
 let map: ParsedMap = parseMap(level);
 let lastResult: RunResult | null = null;
+/** The code that made lastResult, to tell if it has been changed since. */
+let lastRunCode = '';
+let lastFrameIndex = -1;
 let resultShown = false;
 let pyReady = false;
 
@@ -75,6 +78,7 @@ function clearConsole() {
 // ----------------------------------------------------------------- levels
 
 function unlocked(): Set<string> {
+  if (store.cheat) return new Set(LEVELS.map((l) => l.id));
   const done = store.completed();
   const open = new Set<string>();
   LEVELS.forEach((l, i) => {
@@ -112,9 +116,10 @@ function loadLevel(id: string) {
   store.current = level.id;
   fillLevelSelect();
   const chapter = CHAPTERS[level.chapter];
-  ui.levelTitle.textContent = `Chapter ${level.chapter}: ${chapter.title} · Level ${level.number}: ${level.title}`;
+  setLevelTitle(`Chapter ${level.chapter}: ${chapter.title} · Level ${level.number}: ${level.title}`);
   renderLegend(ui.legend, map, (level.maxGolems ?? 0) > 0);
   editor.load(level.files, store.code(level.id));
+  sticker.setChapter(level.chapter);
   sticker.setHints(level.hints);
   sticker.hide();
   lastResult = null;
@@ -125,6 +130,45 @@ function loadLevel(id: string) {
   log('system', `Mana: ${level.mana}. Write your code, then press Run.`);
 }
 
+// ------------------------------------------------------------------ cheat
+
+/**
+ * Testing mode: click the letters C, H, E, A, T in the level title, in that
+ * order, to open every level. Do it again to switch it off.
+ */
+const CHEAT = 'cheat';
+let cheatProgress = 0;
+
+/** The title, one <span> per letter so each letter can be clicked. */
+function setLevelTitle(text: string) {
+  ui.levelTitle.replaceChildren(
+    ...[...text].map((ch) => {
+      const span = document.createElement('span');
+      span.textContent = ch;
+      return span;
+    }),
+  );
+}
+
+ui.levelTitle.addEventListener('click', (e) => {
+  const target = e.target as HTMLElement;
+  if (target === ui.levelTitle) return;
+  const letter = (target.textContent ?? '').toLowerCase();
+  if (letter === CHEAT[cheatProgress]) cheatProgress++;
+  else cheatProgress = letter === CHEAT[0] ? 1 : 0;
+  if (cheatProgress < CHEAT.length) return;
+  cheatProgress = 0;
+  store.cheat = !store.cheat;
+  fillLevelSelect();
+  sticker.say(
+    store.cheat
+      ? 'CHEAT! Every level is open now. Pick one from the Level menu. (Click C-H-E-A-T again to turn it off.)'
+      : 'No more cheating. Levels open the honest way again.',
+    store.cheat ? 'happy' : 'normal',
+    8000,
+  );
+});
+
 function initialFrames(): Frame[] {
   return [new Engine(level).frames[0]];
 }
@@ -133,6 +177,7 @@ editor.onChange = (name, source) => store.saveCode(level.id, name, source);
 editor.completer = {
   complete: (source, line, column, typed) => runner.complete(source, line, column, typed),
   doc: (completeId, index) => runner.doc(completeId, index),
+  signature: (source, line, column) => runner.signature(source, line, column),
 };
 
 ui.resetCode.onclick = () => {
@@ -152,8 +197,10 @@ async function run() {
   sticker.hide();
   clearConsole();
   log('system', '> python main.py');
-  const result = await runner.run(level, editor.playerFiles());
+  const files = editor.playerFiles();
+  const result = await runner.run(level, files);
   lastResult = result;
+  lastRunCode = JSON.stringify(files);
   resultShown = false;
   replay.load(result.frames.length ? result.frames : initialFrames());
   updateScrub();
@@ -185,7 +232,9 @@ const runner = new Runner((state: RunnerState, detail?: string) => {
 // ---------------------------------------------------------------- replay
 
 replay.onFrame = (frame, index, frames) => {
-  renderGrid(ui.grid, map, frame);
+  ui.grid.style.setProperty('--tick-ms', `${replay.delayMs}ms`);
+  renderGrid(ui.grid, map, frame, replay.playing && index === lastFrameIndex + 1);
+  lastFrameIndex = index;
   ui.mana.textContent = String(frame.griblo.mana);
   ui.gold.textContent = String(frame.griblo.gold);
   ui.goldTotal.textContent = String(map.gold.length);
@@ -221,7 +270,17 @@ ui.rpStart.onclick = () => replay.step(-Infinity);
 ui.rpBack.onclick = () => replay.step(-1);
 ui.rpFwd.onclick = () => replay.step(1);
 ui.rpEnd.onclick = () => replay.toEnd();
-ui.rpPlay.onclick = () => (replay.playing ? replay.pause() : replay.play());
+/**
+ * Play resumes a paused replay. But if the code has changed since it ran, or
+ * the replay has finished, it runs the code again from the start.
+ */
+ui.rpPlay.onclick = () => {
+  if (replay.playing) return replay.pause();
+  const stale = !lastResult || JSON.stringify(editor.playerFiles()) !== lastRunCode;
+  const finished = replay.position >= replay.length - 1;
+  if (stale || finished) void run();
+  else replay.play();
+};
 ui.rpScrub.oninput = () => {
   replay.pause();
   replay.seek(Number(ui.rpScrub.value));
@@ -238,7 +297,7 @@ const LOSE_LINES: Record<string, string> = {
   mana: 'Out of mana. Every step costs 1 - is there a shorter way?',
   bored: 'That took too many actions. Is something looping more than it should?',
   spiked: 'Spikes! I can\'t walk on those. A golem can, though.',
-  burned: 'A fireball got me! level.will_burn(square) tells you where the fire will be next.',
+  burned: 'A fireball got me! level.will_hit(square) tells you if a fireball would hit me there.',
   escaped: 'Hilbert saw me and ran off! He sees just like a guard does.',
 };
 
@@ -288,9 +347,9 @@ function showResult() {
     fillLevelSelect();
     const next = LEVELS[LEVELS.indexOf(level) + 1];
     if (next) {
-      add('system', `Next up: ${next.title}. Pick it from the Level menu, or click me.`);
-      sticker.say(`SHINY! On to "${next.title}"? Click me to go!`, 'happy');
-      armNextLevel(next.id);
+      const name = `${next.chapter}-${next.number} ${next.title}`;
+      add('system', `Next up: ${name}. Click Griblo to go, or pick it from the Level menu.`);
+      sticker.offer(`SHINY! On to ${name}? Click me to go!`, 'happy', () => loadLevel(next.id));
     } else {
       add('system', "That's every level so far. More gold coming soon!");
       sticker.say('All the gold in the warehouse! More levels coming soon.', 'happy');
@@ -306,19 +365,10 @@ function showResult() {
   sticker.say('Your code finished, but there is still gold left. Keep going!', 'normal');
 }
 
-/** After a win, the next click on Griblo goes to the next level instead of a hint. */
-function armNextLevel(id: string) {
-  const face = document.querySelector<HTMLElement>('.sticker-face')!;
-  const go = (e: Event) => {
-    e.stopImmediatePropagation();
-    face.removeEventListener('click', go, true);
-    if (level.id !== id) loadLevel(id);
-  };
-  face.addEventListener('click', go, { capture: true, once: true });
-  ui.levelSelect.addEventListener('change', () => face.removeEventListener('click', go, true), { once: true });
-}
-
 // ------------------------------------------------------------------ start
+
+// Progress reset (or changed) in another tab: show the new state of the levels.
+window.addEventListener('storage', () => fillLevelSelect());
 
 applyTheme(store.theme ?? (matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light'));
 const start = store.current && unlocked().has(store.current) ? store.current : LEVELS[0].id;

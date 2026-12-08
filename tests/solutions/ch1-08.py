@@ -1,11 +1,11 @@
-from griblo import Griblo, Hilbert, level
+from griblo import Griblo, Guard, level
 
 griblo = Griblo()
-hilbert: Hilbert = level.hilbert()
+guard: Guard = level.guards()[0]
 
 
 def is_safe(square: tuple[int, int]) -> bool:
-    return not level.will_burn(square) and not hilbert.would_see(square)
+    return not level.will_hit(square) and not guard.would_see(square)
 
 
 while griblo.look("right") != "wall":

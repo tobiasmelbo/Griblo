@@ -19,7 +19,7 @@ golem.walk("up", 1)  # the crate fills the hole
 
 
 def is_safe(square: tuple[int, int]) -> bool:
-    if level.will_burn(square):
+    if level.will_hit(square):
         return False
     for guard in level.guards():
         if guard.would_see(square):

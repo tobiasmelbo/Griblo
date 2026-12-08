@@ -1,7 +1,7 @@
 /** Editor code completion through Jedi in Pyodide. Needs the network once to fetch Jedi. */
 import { loadPyodide, type PyodideInterface } from 'pyodide';
 import { beforeAll, describe, expect, it } from 'vitest';
-import { complete, completionDoc, installCompletion, installPython } from '../src/sim/python';
+import { complete, completionDoc, installCompletion, installPython, signature } from '../src/sim/python';
 
 let py: PyodideInterface;
 beforeAll(async () => {
@@ -58,5 +58,35 @@ describe('completion', () => {
     expect(names).not.toContain('_griblo_runner');
     expect(names).not.toContain('_griblo_bridge');
     expect(names).toContain('griblo');
+  });
+});
+
+describe('signature help', () => {
+  /** Signature at the `|` marker. */
+  function sigAt(src: string) {
+    const pos = src.indexOf('|');
+    const lines = src.slice(0, pos).split('\n');
+    return signature(py, src.replace('|', ''), lines.length, lines.at(-1)!.length);
+  }
+
+  it('shows the parameters while typing the arguments', () => {
+    const sig = sigAt('from griblo import Griblo\nGriblo().move(|)');
+    expect(sig?.name).toBe('move');
+    expect(sig?.params).toHaveLength(1);
+    expect(sig?.params[0]).toContain('direction');
+    expect(sig?.index).toBe(0);
+    expect(sig?.doc).toContain('Costs 1 mana');
+  });
+
+  it('knows which argument the cursor is on, and leaves out self', () => {
+    const src = 'from griblo import Griblo\nclass W(Griblo):\n    def walk(self, direction: str, steps: int) -> None:\n        pass\nW().walk("up", |)';
+    const sig = sigAt(src);
+    expect(sig?.params).toEqual(['direction: str', 'steps: int']);
+    expect(sig?.index).toBe(1);
+    expect(sig?.ret).toBe('-> None');
+  });
+
+  it('is null outside a call', () => {
+    expect(sigAt('from griblo import Griblo\nGriblo().move("up")|')).toBeNull();
   });
 });

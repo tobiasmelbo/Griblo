@@ -379,6 +379,17 @@ select:focus-visible {
 .t-crate { color: var(--c-crate); }
 .t-launcher { color: var(--c-fire); }
 .t-fireball { color: var(--c-fire); text-shadow: 0 0 6px var(--c-fire); }
+
+/* Fireballs slide in from the square they just left, one square per tick. */
+.animate .t-fireball { animation: var(--tick-ms, 250ms) linear both; }
+.animate .fly-left { animation-name: fly-left; }
+.animate .fly-right { animation-name: fly-right; }
+.animate .fly-up { animation-name: fly-up; }
+.animate .fly-down { animation-name: fly-down; }
+@keyframes fly-left { from { transform: translateX(100%); } }
+@keyframes fly-right { from { transform: translateX(-100%); } }
+@keyframes fly-up { from { transform: translateY(100%); } }
+@keyframes fly-down { from { transform: translateY(-100%); } }
 .t-golem { color: var(--c-golem); }
 .t-hilbert { color: var(--c-hilbert); text-shadow: 0 0 4px var(--c-hilbert); }
 .seen { background: var(--c-seen); }
@@ -442,12 +453,12 @@ select:focus-visible {
 
 .sticker {
   position: fixed;
-  left: 12px;
+  right: 12px;
   bottom: 12px;
   z-index: 10;
   display: flex;
   flex-direction: column;
-  align-items: flex-start;
+  align-items: flex-end;
   pointer-events: none;
 }
 
@@ -455,26 +466,53 @@ select:focus-visible {
   pointer-events: auto;
 }
 
+/* Griblo himself: a cut-out picture with nothing behind him. */
 .sticker-face {
-  width: 112px;
-  height: 104px;
   padding: 0;
-  background: #fffde0;
-  border: 3px solid #fff;
-  border-radius: 50% 50% 46% 46%;
-  box-shadow: 2px 3px 0 rgba(0, 0, 0, 0.45);
+  background: none;
+  border: 0;
   cursor: pointer;
-  transform: rotate(-6deg);
   transition: transform 0.15s;
-  overflow: hidden;
   display: flex;
-  align-items: center;
-  justify-content: center;
+  align-items: flex-end;
+  justify-content: flex-end;
+  filter: drop-shadow(2px 3px 0 rgba(0, 0, 0, 0.45));
 }
 
 .sticker-face:hover {
-  transform: rotate(3deg) scale(1.05);
+  transform: rotate(-3deg) scale(1.05);
 }
+
+/* Blown up by a whole number (PIXEL_SCALE in sticker.ts) with no smoothing: chunky pixels. */
+.sticker-face img {
+  display: block;
+  image-rendering: pixelated;
+}
+
+.sticker-face[data-mood='happy'] {
+  filter: drop-shadow(0 0 6px #7cff4a);
+  animation: bounce 0.4s ease 3;
+}
+
+.sticker-face[data-mood='cross'] {
+  filter: drop-shadow(0 0 6px #ff5a3c);
+  animation: shake 0.1s linear 6;
+}
+
+/* The placeholder if a picture is missing. */
+.sticker-face.ascii {
+  width: 112px;
+  height: 104px;
+  align-items: center;
+  justify-content: center;
+  background: #fffde0;
+  border: 3px solid #fff;
+  border-radius: 50% 50% 46% 46%;
+  transform: rotate(-6deg);
+}
+
+.sticker-face.ascii[data-mood='happy'] { background: #e6ffd0; }
+.sticker-face.ascii[data-mood='cross'] { background: #ffd8d0; }
 
 .sticker-face pre {
   margin: 0;
@@ -482,35 +520,18 @@ select:focus-visible {
   color: #1d6b1d;
 }
 
-.sticker-face img {
-  width: 100%;
-  height: 100%;
-  object-fit: cover;
-  image-rendering: pixelated;
-}
-
-.sticker-face[data-mood='happy'] {
-  background: #e6ffd0;
-  animation: bounce 0.4s ease 3;
-}
-
-.sticker-face[data-mood='cross'] {
-  background: #ffd8d0;
-  animation: shake 0.1s linear 6;
-}
-
 @keyframes bounce {
-  50% { transform: translateY(-10px) rotate(-6deg); }
+  50% { transform: translateY(-10px) rotate(-4deg); }
 }
 
 @keyframes shake {
-  25% { transform: translateX(-3px) rotate(-8deg); }
-  75% { transform: translateX(3px) rotate(-4deg); }
+  25% { transform: translateX(-3px) rotate(-2deg); }
+  75% { transform: translateX(3px) rotate(2deg); }
 }
 
 .sticker-bubble {
   max-width: 300px;
-  margin: 0 0 10px 30px;
+  margin: 0 30px 10px 0;
   padding: 8px 10px;
   background: #ffffe1;
   color: #000;
@@ -525,21 +546,31 @@ select:focus-visible {
 .sticker-bubble::after {
   content: '';
   position: absolute;
-  left: 22px;
+  right: 22px;
   bottom: -10px;
   border: 10px solid transparent;
   border-top-color: #000;
   border-bottom: 0;
 }
 
-/* Leave room so the sticker doesn't cover the code window's buttons. */
-.code-window .toolbar {
-  padding-left: 130px;
+/* A bubble that does something when clicked (like "go to the next level"). */
+.sticker-bubble.clickable {
+  font-weight: bold;
+  background: #e6ffd0;
+}
+
+.sticker-bubble.clickable:hover {
+  text-decoration: underline;
+}
+
+/* Leave room so the sticker in the corner doesn't cover the console text. */
+.console {
+  padding-right: 264px;
 }
 
 @media (max-width: 900px) {
-  .code-window .toolbar {
-    padding-left: 4px;
+  .console {
+    padding-right: 8px;
   }
 }
 
@@ -559,6 +590,29 @@ select:focus-visible {
   white-space: pre-wrap;
   font: 12px/1.4 var(--font-mono);
   max-width: 420px;
+}
+
+/* Shown above the cursor while typing a call's arguments. */
+.cm-signature {
+  padding: 4px 8px;
+  max-width: 520px;
+}
+
+.cm-signature-head {
+  font: 13px/1.4 var(--font-mono);
+}
+
+.cm-signature-active {
+  font-weight: bold;
+  text-decoration: underline;
+}
+
+.cm-signature .cm-doc {
+  margin-top: 4px;
+  padding-top: 4px;
+  border-top: 1px solid rgba(128, 128, 128, 0.4);
+  max-height: 160px;
+  overflow-y: auto;
 }
 
 /* ---------------------------------------------------------------- about */

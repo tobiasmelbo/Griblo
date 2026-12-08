@@ -1,23 +1,40 @@
 from griblo import Golem, Griblo, level
 
+STEPS: dict[str, tuple[int, int]] = {"up": (0, -1), "down": (0, 1), "left": (-1, 0), "right": (1, 0)}
+
+
+class WalkingGolem(Golem):
+    def __init__(self, direction: str) -> None:
+        super().__init__(direction)
+
+    def walk(self, direction: str, steps: int) -> None:
+        for _ in range(steps):
+            self.move(direction)
+
+
 griblo = Griblo()
 
-# Plug the cubby guard's view for good.
-plug: Golem = griblo.summon("right")
-for _ in range(4):
-    plug.move("right")
-plug.move("down")
 
-
-def is_safe(square: tuple[int, int]) -> bool:
-    for guard in level.guards():
-        if guard.would_see(square):
-            return False
-    return True
-
-
-while griblo.look("right") != "wall":
-    if is_safe((griblo.x() + 1, griblo.y())):
-        griblo.move("right")
-    else:
+def sneak(direction: str) -> None:
+    dx, dy = STEPS[direction]
+    while level.will_hit((griblo.x() + dx, griblo.y() + dy)):
         griblo.wait()
+    griblo.move(direction)
+
+
+griblo.name = "Astral Banker"
+sneak("right")  # through the door
+sneak("right")
+golem = WalkingGolem("down")
+golem.walk("down", 1)
+sneak("down")  # hide in the alcove the golem just left
+
+golem.walk("right", 4)
+golem.walk("up", 2)  # crate into the hole, then into the corridor
+golem.walk("right", 4)  # park in front of the launcher
+
+sneak("up")
+while griblo.x() < 11:
+    sneak("right")
+while griblo.look("left") != "wall":
+    sneak("left")

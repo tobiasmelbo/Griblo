@@ -3,7 +3,7 @@
  * slipped past the line budget), the worker is killed and a new one started.
  */
 import type { LevelDef, RunResult } from '../engine/types';
-import type { CompletionItem } from '../sim/python';
+import type { CompletionItem, SignatureInfo } from '../sim/python';
 import type { FromWorker, ToWorker } from '../worker/runner.worker';
 
 const RUN_TIMEOUT_MS = 8000;
@@ -96,6 +96,14 @@ export class Runner {
     const id = this.nextId++;
     return new Promise((resolve) =>
       this.request({ type: 'doc', id, completeId, index }, (msg) => resolve(msg?.type === 'doc' ? msg.text : '')),
+    );
+  }
+
+  /** The call the cursor is inside, if any. */
+  signature(source: string, line: number, column: number): Promise<SignatureInfo | null> {
+    const id = this.nextId++;
+    return new Promise((resolve) =>
+      this.request({ type: 'signature', id, source, line, column }, (msg) => resolve(msg?.type === 'signature' ? msg.info : null)),
     );
   }
 }
